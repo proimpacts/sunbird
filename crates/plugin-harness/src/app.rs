@@ -1427,8 +1427,19 @@ impl App {
    /// first, none on a phone.
    #[must_use]
    pub fn message_buttons(&self) -> Vec<Action<'_>> {
+      self.buttons_in(MenuTarget::MessageToolbar)
+   }
+
+   /// The buttons the plugin has in the box a message is edited in, oldest
+   /// first, none on a phone.
+   #[must_use]
+   pub fn edit_buttons(&self) -> Vec<Action<'_>> {
+      self.buttons_in(MenuTarget::EditBox)
+   }
+
+   fn buttons_in(&self, target: MenuTarget) -> Vec<Action<'_>> {
       RECORDER
-         .actions(MenuTarget::MessageToolbar)
+         .actions(target)
          .into_iter()
          .map(|(id, label)| {
             Action {

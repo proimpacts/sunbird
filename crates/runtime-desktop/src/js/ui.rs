@@ -189,6 +189,7 @@ impl DesktopAction<'_> {
          id:          self.id,
          label:       self.label.clone(),
          icon:        self.icon.clone(),
+         asset:       None,
          danger:      self.danger,
          priority:    self.priority,
          has_visible: self.visible.is_some(),
@@ -947,7 +948,9 @@ fn build_menu_context<'js>(
       // The status menu is on yourself.
       MenuTarget::Status => ("status", "userId"),
       // Message rows are called with `build_message_context` instead.
-      MenuTarget::Message | MenuTarget::MessageToolbar => ("message", "messageId"),
+      MenuTarget::Message | MenuTarget::MessageToolbar | MenuTarget::EditBox => {
+         ("message", "messageId")
+      },
    };
    arg.set("target", kind)?;
    arg.set("id", id.to_string())?;

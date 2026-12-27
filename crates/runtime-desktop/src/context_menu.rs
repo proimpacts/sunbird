@@ -275,8 +275,10 @@ pub fn supports(target: MenuTarget) -> bool {
       MenuTarget::Status => STATUS_ORIG.get().is_some(),
       #[cfg(x86_desktop)]
       MenuTarget::MessageToolbar => crate::message_toolbar::ready(),
+      #[cfg(x86_desktop)]
+      MenuTarget::EditBox => crate::edit_box::ready(),
       #[cfg(not(x86_desktop))]
-      MenuTarget::MessageToolbar => false,
+      MenuTarget::MessageToolbar | MenuTarget::EditBox => false,
    }
 }
 
@@ -322,7 +324,7 @@ impl Target {
 }
 
 /// One slot per [`MenuTarget`].
-const KINDS: usize = 7;
+const KINDS: usize = 8;
 
 const fn slot(kind: MenuTarget) -> usize {
    match kind {
@@ -333,6 +335,7 @@ const fn slot(kind: MenuTarget) -> usize {
       MenuTarget::MessageToolbar => 4,
       MenuTarget::Folder => 5,
       MenuTarget::Status => 6,
+      MenuTarget::EditBox => 7,
    }
 }
 
@@ -343,6 +346,9 @@ pub struct ActionMeta {
    pub id:          u64,
    pub label:       String,
    pub icon:        Option<String>,
+   /// The asset an edit box button draws, which unlike a menu's icon id can be
+   /// a plugin's own SVG.
+   pub asset:       Option<&'static str>,
    pub danger:      bool,
    pub priority:    i32,
    pub has_visible: bool,
@@ -479,6 +485,9 @@ pub fn wasm_added(action: &WasmAction) {
             Some(IconSpec::Mana(name)) => Some(name.clone()),
             Some(IconSpec::Svg(_) | IconSpec::Url(_)) | None => None,
          },
+         asset: (action.target == MenuTarget::EditBox)
+            .then(|| choice.icon.as_ref().and_then(crate::icons::path))
+            .flatten(),
          danger: choice.danger,
          priority: action.priority,
          has_visible: action.conditional && parent.is_none(),
@@ -525,6 +534,7 @@ pub fn tab_added(tab: &WasmTab) {
       id:          NEXT.fetch_add(1, Ordering::Relaxed),
       label:       tab.title.clone(),
       icon:        None,
+      asset:       None,
       danger:      false,
       priority:    tab.priority,
       has_visible: false,
@@ -789,17 +799,58 @@ fn secondary_click(parent: u64, target: Target, actions: &[ActionMeta]) -> Optio
    Some(PendingClick { action: item.id, target })
 }
 
+/// A plugin's button in the box a message is edited in.
+#[cfg(x86_desktop)]
+pub struct EditButton {
+   pub action: u64,
+   pub label:  String,
+   pub icon:   Option<&'static str>,
+   /// What [`press`] takes.
+   pub token:  u64,
+}
+
+/// The buttons plugins show in the box `message` is edited in.
+#[cfg(x86_desktop)]
+pub fn edit_buttons(message: u64) -> Vec<EditButton> {
+   if active(MenuTarget::EditBox) == 0 {
+      return Vec::new();
+   }
+   let target = toolbar_target(message);
+   all_actions()
+      .into_iter()
+      .filter(|action| action.kind == MenuTarget::EditBox && action.parent.is_none())
+      .filter(|action| is_action_visible(action, target))
+      .map(|action| {
+         EditButton {
+            action: action.id,
+            icon:   action.asset,
+            token:  register_click(PendingClick {
+               action: action.id,
+               target,
+            }),
+            label:  action.label,
+         }
+      })
+      .collect()
+}
+
+/// Every action, cloned since asking a plugin whether its button shows may
+/// change them.
+#[cfg(x86_desktop)]
+fn all_actions() -> Vec<ActionMeta> {
+   ACTIONS
+      .read()
+      .unwrap_or_else(PoisonError::into_inner)
+      .clone()
+}
+
 /// The buttons plugins show in the toolbar over `message`.
 #[cfg(x86_desktop)]
 pub fn toolbar_buttons(message: u64) -> Vec<ToolbarButton> {
    if active(MenuTarget::MessageToolbar) == 0 {
       return Vec::new();
    }
-   // Cloned, since asking a plugin whether its button shows may change them.
-   let actions = ACTIONS
-      .read()
-      .unwrap_or_else(PoisonError::into_inner)
-      .clone();
+   let actions = all_actions();
    let target = toolbar_target(message);
    actions
       .iter()
@@ -826,7 +877,7 @@ fn message_json(kind: MenuTarget, message_id: u64, channel_id: u64) -> String {
    let menu = || menu_message(message_id);
    let row = || crate::rows::json(message_id).map(|json| json.to_string());
    // A previous context menu can still hold the pre-edit text.
-   let json = if kind == MenuTarget::MessageToolbar {
+   let json = if matches!(kind, MenuTarget::MessageToolbar | MenuTarget::EditBox) {
       row().or_else(menu)
    } else {
       menu().or_else(row)
@@ -2826,6 +2877,7 @@ mod tests {
          id:          77,
          label:       "Copy raw message".into(),
          icon:        None,
+         asset:       None,
          danger:      false,
          priority:    0,
          has_visible: false,
