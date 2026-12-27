@@ -43,6 +43,7 @@ mod distro;
 mod edge_scroll;
 mod elements;
 mod double_click;
+#[cfg(x86_desktop)] mod edit_box;
 mod edits;
 #[cfg(all(x86_desktop, any(windows, target_os = "linux")))]
 mod embed_script;
@@ -679,6 +680,8 @@ pub fn prepare(home: &Path) -> Result<(), Error> {
    feature("icons", || icons::install(&image, &ix));
    feature("composer", || composer::install(&image, &ix));
    feature("composer_buttons", || composer::buttons::install(&image, &ix));
+   #[cfg(x86_desktop)]
+   feature("edit_box", || edit_box::install(&image, &ix));
    feature("gif_picker", || gif_picker::install(&image, &ix));
    feature("user_panel", || user_panel::install(&image, &ix));
    if X86_CODE {

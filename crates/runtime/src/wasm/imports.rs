@@ -4050,6 +4050,14 @@ impl ui::Host for Guest {
       self.add_message_button(tag, action)
    }
 
+   fn add_edit_button(
+      &mut self,
+      tag: u32,
+      action: ui::MessageAction,
+   ) -> Result<Resource<crate::wasm::actions::Action>, ui::UiError> {
+      self.add_edit_button(tag, action)
+   }
+
    fn add_menu_action(
       &mut self,
       tag: u32,

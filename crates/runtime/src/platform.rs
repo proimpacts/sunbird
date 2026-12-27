@@ -1089,6 +1089,8 @@ pub enum MenuTarget {
    Guild,
    /// The toolbar over a hovered message, where a row is a button.
    MessageToolbar,
+   /// The box a message is edited in, where a row is a button.
+   EditBox,
    /// A server folder in the server list.
    Folder,
    /// The menu where you set your status, on yourself.
