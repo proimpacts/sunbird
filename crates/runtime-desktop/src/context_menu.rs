@@ -810,6 +810,9 @@ fn secondary_click(parent: u64, target: Target, actions: &[ActionMeta]) -> Optio
 #[cfg(x86_desktop)]
 pub struct EditButton {
    pub action: u64,
+   /// The runtime's id for it.
+   #[cfg(windows)]
+   pub wasm:   Option<u64>,
    pub label:  String,
    pub icon:   Option<&'static str>,
    /// What [`press`] takes.
@@ -830,6 +833,11 @@ pub fn edit_buttons(message: u64) -> Vec<EditButton> {
       .map(|action| {
          EditButton {
             action: action.id,
+            #[cfg(windows)]
+            wasm:   match action.owner {
+               Owner::Wasm { action, .. } => Some(action),
+               Owner::Js | Owner::Tab(_) => None,
+            },
             icon:   action.asset,
             token:  register_click(PendingClick {
                action: action.id,

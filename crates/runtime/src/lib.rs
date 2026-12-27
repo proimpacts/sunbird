@@ -733,6 +733,17 @@ pub fn wasm_decorate_with(decorator: u64, id: u64) -> Result<Option<Rendered>, B
    wasm::decorations::render_one(decorator, id)
 }
 
+/// Whether files pasted into the edit box press wasm action `action`.
+#[must_use]
+pub fn wasm_action_takes_pastes(action: u64) -> bool {
+   wasm::actions::takes_pastes(action)
+}
+
+/// Gives wasm action `action` the files its next press is about.
+pub fn wasm_action_paste(action: u64, files: Vec<FilePick>) {
+   wasm::actions::paste(action, files);
+}
+
 /// Whether wasm action `action` shows on `message`, and `None` when the
 /// plugin could not be asked: busy with an event of its own, or gone. Blocks.
 #[must_use]

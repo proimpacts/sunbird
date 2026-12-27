@@ -2,6 +2,7 @@ package sunbird:plugin@0.1.0;
 
 /// Handlers name the node, list or decorator that fired by the `tag` it was created with.
 interface ui {
+   use commands.{picked-file};
    use types.{icon, rgb, snowflake, place};
 
    enum space { none, xs, sm, md, lg, xl }
@@ -420,6 +421,12 @@ interface ui {
       /// end. Desktop answers `not-found-in-this-build` for a name it doesn't know, and phones
       /// take only `before` `first`, the top of the message menu or a channel's.
       place: func(side: menu-side, row: string) -> result<_, ui-error>;
+      /// Has files and pictures pasted into the edit box press this button from `add-edit-button`
+      /// too. Pasted text stays Discord's. Windows only.
+      take-pastes: func() -> result<_, ui-error>;
+      /// What was pasted for the press being handled, asked once per press. Empty for a click. An
+      /// error says why a file can't be read.
+      pasted: func() -> result<list<picked-file>, string>;
    }
 
    /// A GIF in Discord's GIF picker.

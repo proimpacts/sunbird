@@ -1861,6 +1861,11 @@ pub trait Platform: Sync {
       Err(UiRefusal::NotOnThisPlatform)
    }
 
+   /// Whether files pasted into the edit box reach a plugin's button there.
+   fn takes_edit_pastes(&self) -> Result<(), UiRefusal> {
+      Err(UiRefusal::NotOnThisPlatform)
+   }
+
    /// Native Save As dialog. Blocks until the user chooses a path or cancels.
    fn save_path(&self, _suggested: &str) -> Result<Option<PathBuf>, UiRefusal> {
       Err(UiRefusal::NotOnThisPlatform)

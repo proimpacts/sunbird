@@ -2,13 +2,19 @@
 //! plugins' rows in the message long-press menu, buttons on media, and
 //! pickers.
 
-use std::sync::{
-   Arc,
-   Mutex,
-   Weak,
-   atomic::{
-      AtomicU64,
-      Ordering,
+use std::{
+   collections::{
+      BTreeMap,
+      VecDeque,
+   },
+   sync::{
+      Arc,
+      Mutex,
+      Weak,
+      atomic::{
+         AtomicU64,
+         Ordering,
+      },
    },
 };
 
@@ -27,6 +33,7 @@ use crate::{
    DmSectionEvent,
    DmSectionOrder,
    DmSectionSpec,
+   FilePick,
    Gesture,
    IconSpec,
    ImageLens,
@@ -57,6 +64,7 @@ use crate::{
          refusal,
       },
       lock,
+      picked_file::PickedFile,
       session::{
          Session,
          off_thread,
@@ -78,12 +86,27 @@ struct DmListOwner {
 static REGISTRATIONS: Mutex<Vec<Registration>> = Mutex::new(Vec::new());
 static DM_LIST_OWNER: Mutex<Option<DmListOwner>> = Mutex::new(None);
 
+/// Edit box buttons that take pastes, with the pastes they have yet to read.
+static PASTES: Mutex<BTreeMap<u64, VecDeque<Vec<FilePick>>>> = Mutex::new(BTreeMap::new());
+
+#[must_use]
+pub fn takes_pastes(action: u64) -> bool {
+   lock(&PASTES).contains_key(&action)
+}
+
+pub fn paste(action: u64, files: Vec<FilePick>) {
+   if let Some(pastes) = lock(&PASTES).get_mut(&action) {
+      pastes.push_back(files);
+   }
+}
+
 /// A plugin's row, which it takes down when dropped.
 pub struct Action(WasmAction);
 
 impl Drop for Action {
    fn drop(&mut self) {
       lock(&REGISTRATIONS).retain(|registration| registration.id != self.0.id);
+      lock(&PASTES).remove(&self.0.id);
       if let Some(platform) = crate::platform() {
          platform.action_removed(&self.0);
       }
@@ -91,6 +114,36 @@ impl Drop for Action {
 }
 
 impl ui::HostAction for Guest {
+   fn take_pastes(&mut self, action: Resource<Action>) -> Result<(), ui::UiError> {
+      let action = self.table.get(&action).map_err(|_| ui::UiError::Failed)?;
+      if action.0.target != MenuTarget::EditBox {
+         return Err(ui::UiError::Failed);
+      }
+      crate::platform()
+         .ok_or(ui::UiError::NotOnThisPlatform)?
+         .takes_edit_pastes()
+         .map_err(refusal)?;
+      lock(&PASTES).entry(action.0.id).or_default();
+      Ok(())
+   }
+
+   fn pasted(&mut self, action: Resource<Action>) -> Result<Vec<Resource<PickedFile>>, String> {
+      let id = self.table.get(&action).map_err(|err| err.to_string())?.0.id;
+      let files = lock(&PASTES)
+         .get_mut(&id)
+         .and_then(VecDeque::pop_front)
+         .unwrap_or_default();
+      let files = files
+         .into_iter()
+         .map(PickedFile::of)
+         .collect::<Result<Vec<_>, _>>()
+         .map_err(|err| err.to_string())?;
+      files
+         .into_iter()
+         .map(|file| self.table.push(file).map_err(|err| err.to_string()))
+         .collect()
+   }
+
    fn place(
       &mut self,
       action: Resource<Action>,

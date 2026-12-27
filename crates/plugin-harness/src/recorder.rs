@@ -1440,6 +1440,10 @@ impl Platform for Recorder {
       }))
    }
 
+   fn takes_edit_pastes(&self) -> Result<(), UiRefusal> {
+      self.asked("takes_edit_pastes".to_owned(), Host::desktop_ui)
+   }
+
    fn save_path(&self, suggested: &str) -> Result<Option<PathBuf>, UiRefusal> {
       self.asked(format!("save_path {suggested}"), Host::desktop_ui)?;
       Ok(None)

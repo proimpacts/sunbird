@@ -15,6 +15,7 @@ use std::{
 };
 
 use phoenix_runtime::{
+   FilePick,
    ButtonSpec,
    ButtonStyle,
    Chosen,
@@ -3130,6 +3131,26 @@ impl Action<'_> {
    pub fn press(&self, message: &Message) {
       phoenix_runtime::wasm_action_press(self.id, None, &message.json());
       self.app.settle();
+   }
+
+   /// Pastes a file called `name` into the box `message` is edited in.
+   ///
+   /// # Panics
+   ///
+   /// When the button takes no pastes, or the plugin is still running ten
+   /// seconds later.
+   pub fn paste(&self, name: &str, bytes: &[u8], message: &Message) {
+      let file = FilePick::Bytes {
+         name:  name.to_owned(),
+         bytes: bytes.to_vec(),
+      };
+      assert!(
+         phoenix_runtime::wasm_action_takes_pastes(self.id),
+         "{} takes no pastes",
+         self.label
+      );
+      phoenix_runtime::wasm_action_paste(self.id, vec![file]);
+      self.press(message);
    }
 
    /// Right-clicks a toolbar button that registered a secondary action.

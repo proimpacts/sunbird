@@ -180,6 +180,10 @@ impl Read for Body {
 }
 
 impl PickedFile {
+   pub fn of(chosen: FilePick) -> io::Result<Self> {
+      Picked::of(chosen).map(|picked| Self(Arc::new(picked)))
+   }
+
    /// `parts` as one body, unless one lies outside the file.
    pub fn body(&self, parts: Vec<BodyPart>) -> Option<Body> {
       let mut len = 0u64;

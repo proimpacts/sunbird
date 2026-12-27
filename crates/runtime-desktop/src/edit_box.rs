@@ -48,6 +48,8 @@ use crate::{
    modal,
 };
 
+#[cfg(windows)] pub mod paste;
+
 type NameFn = unsafe extern "C" fn(*mut RawDiv, *mut RawDiv, *const c_void) -> *mut RawDiv;
 
 static NAME: OnceLock<NameFn> = OnceLock::new();
@@ -63,6 +65,11 @@ const POINTING_HAND: u8 = 5;
 /// can this build even do it. no message rows means no clue what ur editing
 pub fn ready() -> bool {
    NAME.get().is_some() && accessories::wraps_chat_rows()
+}
+
+/// do pasted files work too
+pub fn pastes() -> bool {
+   cfg!(windows) && ready() && crate::gpui_shortcuts::ready() && crate::ctrl_enter::ready()
 }
 
 pub fn install(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
@@ -104,6 +111,8 @@ fn join(wrapper: *mut RawDiv) {
    if wrapper.is_null() || message == 0 {
       return;
    }
+   #[cfg(windows)]
+   paste::drawn(message);
    let mut cells = context_menu::edit_buttons(message)
       .iter()
       .filter_map(cell)

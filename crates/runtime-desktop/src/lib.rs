@@ -1766,6 +1766,15 @@ impl Platform for Desktop {
          .map_err(|_| UiRefusal::Failed)
    }
 
+   #[cfg(x86_desktop)]
+   fn takes_edit_pastes(&self) -> Result<(), UiRefusal> {
+      if edit_box::pastes() {
+         Ok(())
+      } else {
+         Err(UiRefusal::NotFoundInThisBuild)
+      }
+   }
+
    fn save_path(&self, suggested: &str) -> Result<Option<PathBuf>, UiRefusal> {
       phoenix_ui_desktop::save_path(suggested).map_err(|_| UiRefusal::Failed)
    }
